@@ -1,34 +1,34 @@
 name: Release
-on: [workflow_dispatch] # Manual trigger
+
+on:
+  push:
+    tags:
+      - 'v*'
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/openjdk/jdk:21-ubuntu
-      options: --user root
     steps:
-      - name: Checkout sources
-        uses: actions/checkout@v6
-      - name: Setup Java
-        uses: actions/setup-java@v5
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: 21
+          distribution: temurin
+          java-version: 25
           cache: gradle
-      - name: Setup Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Make Gradle Wrapper Executable
-        run: chmod +x ./gradlew
-      - name: Execute Gradle build
-        run: ./gradlew build
-      - name: Publish mods
-        run: ./gradlew publishMods
-        env:
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+      - name: Build all production variants
+        run: ./gradlew --no-daemon clean build
+      - name: Validate production mod jars
+        run: python3 .github/scripts/collect-production-jars.py
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-artifacts/*.jar
+          fail_on_unmatched_files: true
+          generate_release_notes: true

@@ -21,6 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.List;
 
@@ -38,16 +39,23 @@ public class ServerConnectionListenerMixin implements ServerConnectionListenerEx
     @Unique
     private SableUDPServer sable$server = null;
 
-    @Inject(method = "startTcpServerListener", at = @At("HEAD"))
+    @Inject(method = "startTcpServerListener", at = @At("TAIL"))
     private void sable$startTcpServerListener(final InetAddress inetAddress, final int port, final CallbackInfo ci) {
         if (SableConfig.DISABLE_UDP_PIPELINE.get()) {
             return;
         }
 
         synchronized (this.channels) {
+            // Bind after TCP chooses its actual port; port zero must not allocate a different UDP port.
+            InetSocketAddress boundAddress = this.channels.stream()
+                    .map(ChannelFuture::channel)
+                    .filter(channel -> channel instanceof io.netty.channel.socket.ServerSocketChannel && channel.isActive())
+                    .map(channel -> (InetSocketAddress) channel.localAddress())
+                    .reduce((previous, latest) -> latest)
+                    .orElseThrow(() -> new IllegalStateException("No active TCP listener for Sable UDP transport"));
             Sable.LOGGER.info("Adding UDP server channel future");
 
-            this.channels.add(dev.ryanhcode.sable.port.SableDatagramTransport.server(this.server.useNativeTransport(), inetAddress)
+            this.channels.add(dev.ryanhcode.sable.port.SableDatagramTransport.server(this.server.useNativeTransport(), boundAddress.getAddress())
                     .option(ChannelOption.SO_BROADCAST, true)
                     .handler(new ChannelInitializer<>() {
                         @Override
@@ -56,7 +64,7 @@ public class ServerConnectionListenerMixin implements ServerConnectionListenerEx
                             ServerConnectionListenerMixin.this.sable$setupChannel(channel);
                         }
                     })
-                    .localAddress(inetAddress, port)
+                    .localAddress(boundAddress)
                     .bind()
                     .syncUninterruptibly());
         }

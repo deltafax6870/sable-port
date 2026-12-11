@@ -34,6 +34,10 @@ public class SableUDPChannelHandlerServer extends SimpleChannelInboundHandler<Ad
 
     @Override
     protected void channelRead0(final ChannelHandlerContext ctx, final AddressedSableUDPPacket msg) throws Exception {
-        msg.packet().handleServer(this.server, msg.address());
+        // Authentication and keep-alive state belong to the server thread, like TCP handlers.
+        // Retain only decoded packet data; the inbound envelope is released after this callback.
+        final var packet = msg.packet();
+        final var address = msg.address();
+        this.server.execute(() -> packet.handleServer(this.server, address));
     }
 }

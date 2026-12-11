@@ -18,16 +18,24 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Set up Java
+      - name: Set up Java 21 toolchain
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Set up Java 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 25
           cache: gradle
+      - name: Expose Java 21 to Gradle toolchains
+        run: echo "JAVA21_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Build all production variants
-        run: ./gradlew --no-daemon clean build
+      - name: Build native 26.1.2 production project
+        working-directory: port-26.1.2
+        run: ./gradlew --no-daemon clean build --console=plain
       - name: Validate production mod jars
         run: python3 .github/scripts/collect-production-jars.py
       - name: Upload validated mod jars

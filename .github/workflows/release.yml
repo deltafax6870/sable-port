@@ -85,8 +85,8 @@ jobs:
           echo "b6b18638d61196c3b579dcb5cd977b125586c848822ffa3bb247b3d34dc019e3ca53629303cbb57c0875f7e29be30ae036e81d90dd8feb5dd87090b2b81c08b7  port-26.1.2/.local-deps/bootstrap/exposure-neoforge-1.21.1-1.9.19.jar" | sha512sum --check
           curl --fail --location --retry 3 'https://cdn.modrinth.com/data/ohZnoWY9/versions/6dBgyYdr/backpacks-0.3.3.jar' --output port-26.1.2/.local-deps/bootstrap/backpacks-0.3.3-6dBgyYdr.jar
           echo "7442f22b81a8b5234babeaee8c9f235406e4e709e5e301fa9622b2e6288c9248cd25fb8fc8ecba94697393aee78b1ea504d5ae7b07d8543b262735b69ed96a93  port-26.1.2/.local-deps/bootstrap/backpacks-0.3.3-6dBgyYdr.jar" | sha512sum --check
-          curl --fail --location --retry 3 'https://cdn.modrinth.com/data/vqqx0QiE/versions/hzq22PNu/sodium_extras-2.0.0%2B26.1.2-neoforge.jar' --output 'port-26.1.2/.local-deps/sodium_extras-2.0.0+26.1.2-neoforge.jar'
-          echo "ceb546a1c440dbaf84b7e15ebdf0a22abc40c1d8c3040d82601f104cca14c26e92e1d2f08da4244540e57ee887f7a0777d61bde22417cf314a3ae4db4f5983d4  port-26.1.2/.local-deps/sodium_extras-2.0.0+26.1.2-neoforge.jar" | sha512sum --check
+          curl --fail --location --retry 3 'https://cdn.modrinth.com/data/vqqx0QiE/versions/qDEGbszS/sodiumextras-neoforge-1.0.8-1.21.1.jar' --output port-26.1.2/.local-deps/bootstrap/sodiumextras-neoforge-1.0.8-1.21.1.jar
+          echo "1bab2a7651b628a04066ce5221cd2df9bbbd8811da41a1f1c30c367b0a92bd5b42c5c13c9c45b961330d156836f367daf6225c72ba4f6acc7e42e9b44df3f419  port-26.1.2/.local-deps/bootstrap/sodiumextras-neoforge-1.0.8-1.21.1.jar" | sha512sum --check
           curl --fail --location --retry 3 'https://cdn.modrinth.com/data/gu7yAYhd/versions/AX1iOJxi/cc-tweaked-26.1.2-forge-1.120.0.jar' --output port-26.1.2/.local-deps/cc-tweaked-26.1.2-forge-1.120.0.jar
           echo "5d18014f54c969377a1b6fb8612df0a0d36f03f36cd971ff5c85bfc9086bb7131bcc61ffd33f2356cc868345254523ff0edc1f3d1ebf265c97277e42f75858ae  port-26.1.2/.local-deps/cc-tweaked-26.1.2-forge-1.120.0.jar" | sha512sum --check
           unzip -t port-26.1.2/.local-deps/cc-tweaked-26.1.2-forge-1.120.0.jar

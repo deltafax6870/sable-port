@@ -97,24 +97,27 @@ public class SubLevelMeshBuilder {
                 randomSource.setSeed(seed);
                 final List<BakedQuad> unculledQuads = SableBlockModels.quads(model, renderChunkRegion, pos, blockState, randomSource, null);
                 if (unculledQuads.isEmpty()) {
-                    final BakedQuad[] quads = new BakedQuad[6];
+                    @SuppressWarnings("unchecked")
+                    final List<BakedQuad>[] quads = (List<BakedQuad>[]) new List<?>[6];
                     boolean valid = true;
 
                     for (final Direction direction : DIRECTIONS) {
                         randomSource.setSeed(seed);
                         final List<BakedQuad> culledQuads = SableBlockModels.quads(model, renderChunkRegion, pos, blockState, randomSource, direction);
-                        if (culledQuads.size() != 1) {
-                            valid = false;
-                            break;
+                        if (culledQuads.isEmpty()) { valid = false; break; }
+                        for (int index = 0; index < culledQuads.size(); index++) {
+                            final BakedQuad quad = culledQuads.get(index);
+                            if (!isAxisAligned(quad)) { valid = false; break; }
+                            for (int previous = 0; previous < index; previous++) {
+                                if (SableBlockModels.renderType(quad) == SableBlockModels.renderType(culledQuads.get(previous))) {
+                                    valid = false; break;
+                                }
+                            }
+                            if (!valid) break;
                         }
-
-                        final BakedQuad quad = culledQuads.getFirst();
-                        if (!isAxisAligned(quad)) {
-                            valid = false;
-                            break;
-                        }
-
-                        quads[direction.get3DDataValue()] = quad;
+                        if (!valid) break;
+                        // quads() returns a fresh compile-local list; retain it without another allocation.
+                        quads[direction.get3DDataValue()] = culledQuads;
                     }
 
                     if (valid) {
@@ -125,16 +128,21 @@ public class SubLevelMeshBuilder {
                         for (final Direction direction : DIRECTIONS) {
                             offsetPos.setWithOffset(pos, direction);
                             if (Block.shouldRenderFace(renderChunkRegion, pos, blockState, renderChunkRegion.getBlockState(offsetPos), direction)) {
-                                final RenderType renderType = quads[direction.get3DDataValue()].materialInfo().itemRenderType();
-                                final QuadMesh mesh = faceMeshes.computeIfAbsent(renderType, unused -> new QuadMesh());
                                 final int packedLight = LevelRenderer.getLightCoords(LevelRenderer.BrightnessGetter.DEFAULT, renderChunkRegion, blockState, offsetPos);
-                                final int blockLight = net.minecraft.util.LightCoordsUtil.block(packedLight);
-                                final int skyLight = net.minecraft.util.LightCoordsUtil.sky(packedLight);
-                                final int textureId = this.textureCache.getTextureId(quads[direction.get3DDataValue()]);
-                                final int packedData = posX | posY << 4 | posZ << 8 | skyLight << 12 | blockLight << 16 | textureId << 20;
-                                final IntList face = mesh.faces[direction.get3DDataValue()];
-                                face.add(packedData);
-                                face.add((sectionPos.x() - origin.x()) | ((sectionPos.y() - origin.y()) << 8) | ((sectionPos.z() - origin.z()) << 16) | getFaceAO(renderChunkRegion, offsetPos, direction, aoOffsetPos, rightPos, upPos, forwardPos));
+                                final int packedBase = posX | posY << 4 | posZ << 8
+                                        | net.minecraft.util.LightCoordsUtil.sky(packedLight) << 12
+                                        | net.minecraft.util.LightCoordsUtil.block(packedLight) << 16;
+                                final int sectionData = (sectionPos.x() - origin.x()) | ((sectionPos.y() - origin.y()) << 8)
+                                        | ((sectionPos.z() - origin.z()) << 16)
+                                        | getFaceAO(renderChunkRegion, offsetPos, direction, aoOffsetPos, rightPos, upPos, forwardPos);
+                                for (var quad : quads[direction.get3DDataValue()]) {
+                                    final RenderType renderType = SableBlockModels.renderType(quad);
+                                    final QuadMesh mesh = faceMeshes.computeIfAbsent(renderType, unused -> new QuadMesh());
+                                    final int textureId = this.textureCache.getTextureId(quad);
+                                    final IntList face = mesh.faces[direction.get3DDataValue()];
+                                    face.add(packedBase | textureId << 20);
+                                    face.add(sectionData);
+                                }
                             }
                         }
                         continue;

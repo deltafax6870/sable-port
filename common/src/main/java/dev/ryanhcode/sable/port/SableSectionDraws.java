@@ -19,6 +19,31 @@ public final class SableSectionDraws {
     public static void draw(RenderType type, SectionRenderDispatcher dispatcher,
             Iterable<SectionRenderDispatcher.RenderSection> sections, Pose3dc pose,
             Matrix4f view, double cameraX, double cameraY, double cameraZ) {
+        if (SableCustomLayers.contains(type)) {
+            var matrices = RenderSystem.getModelViewStack();
+            int oldVao = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL30C.GL_VERTEX_ARRAY_BINDING);
+            int oldBuffer = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL15C.GL_ARRAY_BUFFER_BINDING);
+            matrices.pushMatrix();
+            dispatcher.lock();
+            try {
+                for (var section : sections) {
+                    if (!(section.getSectionMesh() instanceof foundry.veil.port.CustomChunkLayers.Section extension)) continue;
+                    var mesh = extension.veil$customMeshes().get(type);
+                    if (mesh == null) continue;
+                    var origin = section.getRenderOrigin();
+                    var translated = new Vector3d(origin.getX(), origin.getY(), origin.getZ());
+                    pose.transformPosition(translated).sub(cameraX, cameraY, cameraZ);
+                    matrices.set(view).translate((float) translated.x, (float) translated.y, (float) translated.z)
+                            .rotate(new Quaternionf(pose.orientation()));
+                    mesh.draw(type);
+                }
+            } finally {
+                dispatcher.unlock(); matrices.popMatrix();
+                org.lwjgl.opengl.GL30C.glBindVertexArray(oldVao);
+                org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL15C.GL_ARRAY_BUFFER, oldBuffer);
+            }
+            return;
+        }
         var layer = SableBlockModels.terrainLayer(type);
         var draws = new ArrayList<RenderPass.Draw<GpuBufferSlice[]>>();
         var transforms = new ArrayList<net.minecraft.client.renderer.DynamicUniforms.Transform>();

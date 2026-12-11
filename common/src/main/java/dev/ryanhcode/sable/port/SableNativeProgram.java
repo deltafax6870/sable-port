@@ -23,21 +23,33 @@ public final class SableNativeProgram implements AutoCloseable {
     private final RenderPipeline pipeline;
     private final GlProgram program;
     private final int id;
+    private final foundry.veil.api.client.render.shader.program.ShaderProgram external;
     private final Map<String,SamplerBinding> bindings=new LinkedHashMap<>();
-    private SableNativeProgram(RenderPipeline pipeline,GlProgram program){this.pipeline=pipeline;this.program=program;id=program.getProgramId();}
-    public static SableNativeProgram of(RenderType type){return of(type.pipeline());}
+    private SableNativeProgram(RenderPipeline pipeline,GlProgram program){this.pipeline=pipeline;this.program=program;this.external=null;id=program.getProgramId();}
+    private SableNativeProgram(RenderPipeline pipeline, foundry.veil.api.client.render.shader.program.ShaderProgram external) {
+        this.pipeline=pipeline;this.program=null;this.external=external;this.id=external.getProgram();
+    }
+    public static SableNativeProgram of(RenderType type){
+        if (type instanceof foundry.veil.api.client.render.rendertype.VeilRenderType.ComposedRenderType composed
+                && composed.state().shaderState() instanceof foundry.veil.impl.client.render.pipeline.ShaderProgramShard shard) {
+            var shader=foundry.veil.api.client.render.VeilRenderSystem.renderer().getShaderManager().getShader(shard.getShader());
+            if (shader==null || !shader.isValid()) throw new IllegalStateException("Custom terrain program is unavailable: "+shard.getShader());
+            return new SableNativeProgram(type.pipeline(),shader);
+        }
+        return of(type.pipeline());
+    }
     public static SableNativeProgram of(RenderPipeline pipeline){
         var compiled=RenderSystem.getDevice().precompilePipeline(pipeline);
         if(!compiled.isValid() || !(compiled instanceof GlRenderPipeline gl))throw new IllegalStateException("Sublevel pipeline did not compile: "+pipeline.getLocation());
         return new SableNativeProgram(gl.info(),gl.program());
     }
     public int getId(){if(!alive())throw new IllegalStateException("Native sublevel program was replaced");return id;}
-    public String getName(){var name=pipeline.getLocation();return name.getNamespace()+"/"+name.getPath();}
+    public String getName(){var name=external==null?pipeline.getLocation():external.getName();return name.getNamespace()+"/"+name.getPath();}
     public String cacheKey(){return getName()+"/"+Integer.toUnsignedString(id)+"_"+Integer.toUnsignedString(pipeline.getShaderDefines().hashCode());}
     public VertexFormat getVertexFormat(){return pipeline.getVertexFormat();}
     public RenderPipeline pipeline(){return pipeline;}
-    public UniformView getUniform(String name){getId();return ((ScalarProgramExtension)program).veil$getScalarUniform(name);}
-    private boolean alive(){try{return program.getProgramId()==id && glIsProgram(id) && glGetProgrami(id,GL_DELETE_STATUS)==GL_FALSE;}catch(IllegalStateException failure){return false;}}
+    public UniformView getUniform(String name){getId();return external==null?((ScalarProgramExtension)program).veil$getScalarUniform(name):foundry.veil.api.client.render.VeilRenderBridge.toShaderInstance(external).getUniform(name);}
+    private boolean alive(){try{return (external==null?program.getProgramId()==id:external.isValid() && external.getProgram()==id) && glIsProgram(id) && glGetProgrami(id,GL_DELETE_STATUS)==GL_FALSE;}catch(IllegalStateException failure){return false;}}
     public void setSampler(String name,Object source){
         var uniform=getUniform(name);if(uniform==null)return;
         int target=GL_TEXTURE_2D,texture;

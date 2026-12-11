@@ -24,6 +24,14 @@ public final class SableTerrainPass {
                         x, y, z, view, projection, partialTick);
             }
         }
+        if (group == ChunkSectionLayerGroup.TRANSLUCENT) {
+            for (var type : SableCustomLayers.types()) {
+                try (var shader = SableNativeProgram.of(type)) {
+                    dispatcher.renderSectionLayer(container.getAllSubLevels(), type, shader,
+                            x, y, z, view, projection, partialTick);
+                }
+            }
+        }
         dispatcher.renderAfterSections(container.getAllSubLevels(), x, y, z, view, projection, partialTick);
     }
 }

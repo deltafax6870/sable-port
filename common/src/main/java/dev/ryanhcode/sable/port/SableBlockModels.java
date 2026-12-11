@@ -37,6 +37,11 @@ public final class SableBlockModels {
         throw new IllegalArgumentException("Not a sublevel terrain render type: " + type);
     }
 
+    public static RenderType renderType(BakedQuad quad) {
+        var custom = quad.materialInfo().itemRenderType();
+        return SableCustomLayers.contains(custom) ? custom : renderType(quad.materialInfo().layer());
+    }
+
     public static List<RenderType> layers(BlockStateModel model, BlockAndTintGetter level, BlockPos pos,
             BlockState state, RandomSource random) {
         List<BlockStateModelPart> parts = new ArrayList<>();
@@ -44,9 +49,9 @@ public final class SableBlockModels {
         var layers = new LinkedHashSet<RenderType>();
         for (var part : parts) {
             for (Direction direction : Direction.values()) {
-                for (var quad : part.getQuads(direction)) layers.add(renderType(quad.materialInfo().layer()));
+                for (var quad : part.getQuads(direction)) layers.add(renderType(quad));
             }
-            for (var quad : part.getQuads(null)) layers.add(renderType(quad.materialInfo().layer()));
+            for (var quad : part.getQuads(null)) layers.add(renderType(quad));
         }
         return List.copyOf(layers);
     }
@@ -79,7 +84,7 @@ public final class SableBlockModels {
 
     public static void emitQuad(PoseStack pose, VertexConsumer consumer, float x, float y, float z,
             BakedQuad quad, QuadInstance instance, int overlay, @Nullable RenderType layer) {
-        if (layer != null && layer != renderType(quad.materialInfo().layer())) return;
+        if (layer != null && layer != renderType(quad)) return;
         int previousOverlay = instance.overlayCoords();
         pose.pushPose();
         try {

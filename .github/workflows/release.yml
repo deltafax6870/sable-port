@@ -35,8 +35,6 @@ jobs:
       - name: Validate production mod jars
         run: python3 .github/scripts/collect-production-jars.py
       - name: Publish GitHub release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: release-artifacts/*.jar
-          fail_on_unmatched_files: true
-          generate_release_notes: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release-artifacts/*.jar --verify-tag --generate-notes --title "$GITHUB_REF_NAME"

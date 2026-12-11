@@ -49,6 +49,8 @@ Sable was created by [RyanHCode](https://github.com/ryanhcode/sable). This is an
 
 ## Optimization candidate
 
-The perf1 candidate passed an isolated packaged client test with native physics, structure transfer, player collision, client meshes and buffer-pool disposal. In a matched Sodium-only fixture, Sable-owned GPU arena reservations decreased from 416 MiB to 98 MiB and native entity render extraction allocations decreased from 5913 to 5023 bytes per extraction (5000 samples after warmup). These measurements describe reserved GPU memory and render-thread allocations, not total process RAM or an FPS improvement. Candidate dedicated-server and saved-world reload verification must be repeated before promoting it over the previously tested baseline.
+The perf1 candidate passed an isolated packaged client test with native physics, structure transfer, player collision, client meshes and buffer-pool disposal. In a matched Sodium-only fixture, Sable-owned GPU arena reservations decreased from 416 MiB to 98 MiB and native entity render extraction allocations decreased from 5913 to 5023 bytes per extraction (5000 samples after warmup). These measurements describe reserved GPU memory and render-thread allocations, not total process RAM or an FPS improvement. The same packaged candidate also passed dedicated-server startup and saved-world reload checks, restoring the moving structure, chest inventory and player collision state. The previously tested baseline remains available separately.
 
 The pool and renderer lifecycle changes preserve Minecraft-owned buffers and safely dispose idle and late-returned Sable-owned buffers. No experimental multithreaded renderer is enabled by these changes.
+
+For isolated verification of a different compatible native Veil artifact, pass `-PportVeilJar=<path-to-veil-jar>`. The default remains the previously verified sibling baseline artifact.

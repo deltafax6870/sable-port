@@ -40,7 +40,7 @@ dependencies {
     compileOnly fileTree(dir: '.local-deps', include: ['*.jar'])
     compileOnly fileTree(dir: '.local-deps/nested', include: ['*.jar'])
     // Compile against the built native Veil artifact rather than removed legacy shader APIs.
-    compileOnly files('../../veil-port/port-26.1.2/build/libs/veil-port-4.5.2-port26.1.2.jar')
+    compileOnly files(providers.gradleProperty('portVeilJar').getOrElse('../../veil-port/port-26.1.2/build/libs/veil-port-4.5.2-port26.1.2.jar'))
     compileOnly fileTree(dir: '.local-deps/bootstrap', include: ['*.jar'], exclude: ['veil-*.jar', 'imgui-java-binding-*.jar', 'imguimc-*.jar'])
 }
 tasks.withType(JavaCompile).configureEach { options.compilerArgs.addAll(['-proc:none', '-Xmaxerrs', '10000', '-Xmaxwarns', '20']) }
@@ -193,7 +193,7 @@ if (providers.gradleProperty('portFullCheck').isPresent()) {
         sourceSets.main.resources.setSrcDirs(['src/fullRuntime/resources'])
     } else sourceSets.main.java.srcDir('src/fullRuntime/java')
     dependencies {
-        runtimeOnly files('../../veil-port/port-26.1.2/build/libs/veil-port-4.5.2-port26.1.2.jar')
+        runtimeOnly files(providers.gradleProperty('portVeilJar').getOrElse('../../veil-port/port-26.1.2/build/libs/veil-port-4.5.2-port26.1.2.jar'))
         if (portPackagedCheck) {
             compileOnly files('build/libs/sable-port-' + project.version + '.jar')
             runtimeOnly files('build/libs/sable-port-' + project.version + '.jar')

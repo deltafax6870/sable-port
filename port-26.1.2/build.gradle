@@ -1,0 +1,255 @@
+plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.140' }
+group = 'dev.ryanhcode.sable'
+version = '2.0.6-port26.1.2-perf1'
+java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
+neoForge {
+    version = '26.1.2.122'
+    accessTransformers.from('src/main/resources/META-INF/accesstransformer.cfg')
+}
+sourceSets.main.java.setSrcDirs(['../common/src/main/java', '../neoforge/src/main/java', '../sable_rapier/src/main/java'])
+
+def portPackagedCheck = providers.gradleProperty('portPackagedCheck').isPresent()
+def portFullCheck = providers.gradleProperty('portFullCheck').isPresent()
+if (portPackagedCheck && !portFullCheck) throw new GradleException('Binary verification requires portFullCheck together with portPackagedCheck.')
+def portPartialCheck = ['portTicketCheck', 'portSavedDataCheck'].any { providers.gradleProperty(it).isPresent() }
+sourceSets.main.resources.setSrcDirs(['../common/src/main/resources', '../neoforge/src/main/resources', '../sable_rapier/src/main/resources', 'src/main/resources'])
+def portMetadata = new Properties()
+file('../gradle.properties').withInputStream { portMetadata.load(it) }
+def portSubstitutions = portMetadata.collectEntries { key, value -> [(key): value] }
+portSubstitutions.putAll([version: project.version.toString(), minecraft_version: '26.1.2', minecraft_version_range: '[26.1.2]',
+    neoforge_version: '26.1.2.122', sable_companion_version: '1.6.0-port26.1.2', veil_version: '4.5.2-port26.1.2',
+    sodium_version: '0.9.2', neoforge_loader_version_range: '[11,12)', create_version_range: '[6.0,)'])
+tasks.named('processResources') {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    inputs.properties(portSubstitutions)
+    inputs.property('fullRuntimeFixture', portFullCheck && !portPackagedCheck)
+    inputs.property('packagedRuntimeFixture', portPackagedCheck)
+    filesMatching('META-INF/neoforge.mods.toml') { expand(portSubstitutions) }
+    exclude 'sable.accesswidener'
+    doLast {
+        if (!portPackagedCheck && !portPartialCheck) {
+            def servicePath = 'META-INF/services/dev.ryanhcode.sable.api.physics.PhysicsPipelineProvider'
+            new File(destinationDir, servicePath).text = [file('../common/src/main/resources/' + servicePath).text.trim(), file('../sable_rapier/src/main/resources/' + servicePath).text.trim()].join('\n') + '\n'
+        }
+        if (portFullCheck && !portPackagedCheck) new File(destinationDir, 'META-INF/neoforge.mods.toml').append('\n[[mods]]\nmodId="sable_port_checks"\nversion="1"\ndisplayName="Isolated Sable checks"\n')
+    }
+}
+
+repositories { mavenCentral() }
+dependencies {
+    compileOnly fileTree(dir: '.local-deps', include: ['*.jar'])
+    compileOnly fileTree(dir: '.local-deps/nested', include: ['*.jar'])
+    // Compile against the built native Veil artifact rather than removed legacy shader APIs.
+    compileOnly files('../../veil-port/port-26.1.2/build/libs/veil-port-4.5.2-port26.1.2.jar')
+    compileOnly fileTree(dir: '.local-deps/bootstrap', include: ['*.jar'], exclude: ['veil-*.jar', 'imgui-java-binding-*.jar', 'imguimc-*.jar'])
+}
+tasks.withType(JavaCompile).configureEach { options.compilerArgs.addAll(['-proc:none', '-Xmaxerrs', '10000', '-Xmaxwarns', '20']) }
+tasks.named('jar') {
+    archiveBaseName = 'sable-port'
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    from('../LICENSE.md')
+    from('../LICENSES') { into 'LICENSES' }
+    doFirst {
+        if (['portFullCheck', 'portTicketCheck', 'portSavedDataCheck'].any { providers.gradleProperty(it).isPresent() })
+            throw new GradleException('Verification source sets cannot be packaged as production mods.')
+        if (sourceSets.main.output.classesDirs.files.any { directory -> !fileTree(directory).matching { include 'portchecks/**' }.isEmpty() })
+            throw new GradleException('Stale verification classes remain in the production output; rebuild production classes first.')
+    }
+}
+tasks.register('writePortClasspath') {
+    doLast { file('../.port-logs/aero-classpath.txt').text = sourceSets.main.compileClasspath.asPath }
+}
+
+tasks.register('compilePortChecks', JavaCompile) {
+    source = files('../common/src/main/java/dev/ryanhcode/sable/port/SableNbt.java',
+        '../common/src/main/java/dev/ryanhcode/sable/util/SableNBTUtils.java', '../common/src/main/java/dev/ryanhcode/sable/port/ForcedChunkOwners.java', 'src/portChecks/java/portchecks/SablePersistenceChecks.java', 'src/portChecks/java/portchecks/ForcedChunkOwnersChecks.java')
+    classpath = sourceSets.main.compileClasspath
+    destinationDirectory = layout.buildDirectory.dir('port-checks')
+    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+tasks.register('verifyPersistence', JavaExec) {
+    dependsOn 'compilePortChecks'
+    classpath = files(layout.buildDirectory.dir('port-checks')) + sourceSets.main.compileClasspath
+    mainClass = 'portchecks.SablePersistenceChecks'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+tasks.register('verifyChunkOwners', JavaExec) {
+    dependsOn 'compilePortChecks'
+    classpath = files(layout.buildDirectory.dir('port-checks')) + sourceSets.main.compileClasspath
+    mainClass = 'portchecks.ForcedChunkOwnersChecks'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+// Boot only the production ticket components in a disposable local server.
+if (providers.gradleProperty('portTicketCheck').isPresent()) {
+    sourceSets.main.java {
+        setSrcDirs(['../common/src/main/java', 'src/ticketRuntime/java'])
+        include '**/port/ForcedChunkOwners.java', '**/port/SableTicketTypes.java', 'portchecks/ticket/*.java'
+    }
+    sourceSets.main.resources.setSrcDirs(['src/ticketRuntime/resources'])
+    neoForge {
+        mods { sable { sourceSet(sourceSets.main) } }
+        runs {
+            ticketServer {
+                server()
+                gameDirectory = layout.projectDirectory.dir('.local/ticket-runtime')
+                programArguments.add('--nogui')
+                jvmArguments.addAll(['-Xms256M', '-Xmx768M'])
+            }
+        }
+    }
+    tasks.named('runTicketServer') {
+        doFirst {
+            def config = layout.projectDirectory.file('.local/ticket-runtime/server.properties').asFile
+            def settings = new Properties()
+            if (config.exists()) config.withInputStream { settings.load(it) }
+            if (settings.getProperty('server-ip') != '127.0.0.1' || settings.getProperty('server-port') != '0')
+                throw new GradleException('Ticket fixture requires loopback binding and an ephemeral port.')
+            layout.projectDirectory.file('.local/ticket-runtime/ticket-checks-passed.txt').asFile.delete()
+        }
+    }
+}
+
+// Exercise the production persistence bridge with native saved-data storage.
+if (providers.gradleProperty('portSavedDataCheck').isPresent()) {
+    dependencies { runtimeOnly files('.local-deps/sable-companion-port-1.6.0-port26.1.2.jar') }
+    sourceSets.main.java {
+        setSrcDirs(['../common/src/main/java', 'src/savedDataRuntime/java'])
+        include '**/port/SableSavedData.java', '**/port/SableNbt.java', '**/port/SablePlotStorage.java', '**/port/SableIds.java',
+            '**/api/physics/force/ForceGroup.java', '**/api/physics/force/ForceGroups.java',
+            '**/physics/config/block_properties/PhysicsBlockPropertyTypes.java',
+            '**/physics/config/block_properties/PhysicsBlockPropertiesDefinition.java',
+            '**/physics/config/block_properties/PhysicsBlockPropertiesDefinitionLoader.java',
+            '**/physics/config/block_properties/BlockStateConditionSet.java',
+            '**/physics/config/dimension_physics/*.java', '**/physics/config/FloatingBlockMaterialDataHandler.java',
+            '**/physics/floating_block/FloatingBlockMaterial.java', '**/util/SableCodecUtil.java',
+            '**/port/SableItemCapabilities.java', '**/port/SableEntityPacketCodecs.java',
+            '**/mixin/entity/entities_stick_sublevels/packet_mixin/*.java',
+            '**/mixinterface/entity/entities_stick_sublevels/packet_mixin/PacketActuallyInSubLevelExtension.java',
+            '**/mixin/entity/entities_stick_sublevels/InterpolationHandlerAccessor.java',
+            '**/port/SableDataReloads.java', '**/port/SableBlockTransfer.java', '**/port/SableDatagramTransport.java',
+            '**/api/physics/collider/SableCollisionContext.java', '**/physics/impl/SableCollisionContextImpl.java',
+            '**/physics/impl/SubLevelEntityCollisionContext.java',
+            '**/sublevel/plot/PlotChunkHolder.java', '**/sublevel/plot/HeatDataChunkSection.java', '**/network/tcp/SableDataPackets.java', '**/network/tcp/SableTCPPacket.java',
+            '**/network/packets/tcp/ClientboundDimensionPhysicsPacket.java',
+            '**/network/packets/tcp/ClientboundFloatingBlockMaterialPacket.java',
+            '**/network/packets/tcp/ClientboundPhysicsPropertyPacket.java',
+            '**/mixinterface/block_properties/BlockStateExtension.java', '**/mixin/block_properties/BlockStateMixin.java',
+            '**/mixin/plot/serialization/LevelChunkTicksMixin.java',
+            '**/mixinterface/plot/serialization/LevelChunkTicksExtension.java', 'portchecks/storage/*.java'
+    }
+    sourceSets.main.resources.setSrcDirs(['src/savedDataRuntime/resources', 'src/main/resources'])
+    neoForge {
+        mods { sable { sourceSet(sourceSets.main) } }
+        runs {
+            savedDataServer {
+                server()
+                gameDirectory = layout.projectDirectory.dir('.local/saved-data-runtime')
+                programArguments.add('--nogui')
+                jvmArguments.addAll(['-Xms256M', '-Xmx768M'])
+            }
+        }
+    }
+    tasks.named('runSavedDataServer') {
+        doFirst {
+            def config = layout.projectDirectory.file('.local/saved-data-runtime/server.properties').asFile
+            def settings = new Properties()
+            if (config.exists()) config.withInputStream { settings.load(it) }
+            if (settings.getProperty('server-ip') != '127.0.0.1' || settings.getProperty('server-port') != '0')
+                throw new GradleException('Saved-data fixture requires loopback binding and an ephemeral port.')
+            layout.projectDirectory.file('.local/saved-data-runtime/saved-data-checks-passed.txt').asFile.delete()
+        }
+        doLast {
+            if (!layout.projectDirectory.file('.local/saved-data-runtime/saved-data-checks-passed.txt').asFile.exists())
+                throw new GradleException('Saved-data fixture stopped without passing its checks; inspect the runtime log.')
+        }
+    }
+}
+
+tasks.register('compileVertexChecks', JavaCompile) {
+    source = files('../common/src/main/java/dev/ryanhcode/sable/render/dynamic_shade/SubLevelVertexConsumer.java',
+        '../common/src/main/java/dev/ryanhcode/sable/port/SableBlockModels.java',
+        '../common/src/main/java/dev/ryanhcode/sable/port/SableShapeRenderer.java',
+        '../common/src/main/java/dev/ryanhcode/sable/port/SableDebugGizmos.java',
+        '../common/src/main/java/dev/ryanhcode/sable/port/ExtractedPoses.java',
+        'src/portChecks/java/portchecks/VertexConsumerChecks.java')
+    classpath = sourceSets.main.compileClasspath
+    destinationDirectory = layout.buildDirectory.dir('vertex-checks')
+    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+tasks.register('verifyVertexEmission', JavaExec) {
+    dependsOn 'compileVertexChecks'
+    classpath = files(layout.buildDirectory.dir('vertex-checks')) + sourceSets.main.compileClasspath
+    mainClass = 'portchecks.VertexConsumerChecks'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+// Full production runtime validation, isolated from launcher instances and live servers.
+if (providers.gradleProperty('portFullCheck').isPresent()) {
+    if (portPackagedCheck) {
+        sourceSets.main.java.setSrcDirs(['src/fullRuntime/java'])
+        sourceSets.main.resources.setSrcDirs(['src/fullRuntime/resources'])
+    } else sourceSets.main.java.srcDir('src/fullRuntime/java')
+    dependencies {
+        runtimeOnly files('../../veil-port/port-26.1.2/build/libs/veil-port-4.5.2-port26.1.2.jar')
+        if (portPackagedCheck) {
+            compileOnly files('build/libs/sable-port-' + project.version + '.jar')
+            runtimeOnly files('build/libs/sable-port-' + project.version + '.jar')
+        }
+        runtimeOnly fileTree(dir: '.local-deps', include: ['sable-companion-*.jar'])
+        if (!providers.gradleProperty('portDedicatedCheck').isPresent()) runtimeOnly fileTree(dir: '.local-deps', include: ['imguimc-*.jar'])
+        if (providers.gradleProperty('portJadeCheck').isPresent()) runtimeOnly fileTree(dir: '.local-deps', include: ['Jade-*.jar', 'JadeAddons-*.jar'])
+        if (providers.gradleProperty('portIrisCheck').isPresent()) runtimeOnly fileTree(dir: '.local-deps', include: ['iris-neoforge-*.jar'])
+        if (providers.gradleProperty('portCreateCheck').isPresent()) runtimeOnly fileTree(dir: '.local-deps', include: ['create-adapted-*.jar', 'catnip-*.jar', 'flywheel-*.jar', 'Registrate-*.jar', 'net.createmod.ponder.*.jar'])
+        if (providers.gradleProperty('portSodiumCheck').isPresent()) runtimeOnly fileTree(dir: '../' + '../veil-port/port-26.1.2/.local-deps', include: ['sodium-neoforge-*.jar'])
+    }
+    neoForge {
+        mods {
+            if (portPackagedCheck) sable_port_checks { sourceSet sourceSets.main }
+            else sable { sourceSet sourceSets.main }
+        }
+        runs {
+            portServer {
+                server()
+                gameDirectory = layout.projectDirectory.dir('.local/full-server')
+                programArguments.add('--nogui')
+                jvmArguments.addAll(['-Xms256M', '-Xmx1024M'])
+            }
+            portClient {
+                client()
+                gameDirectory = layout.projectDirectory.dir('.local/full-runtime')
+                jvmArguments.add('-Djava.library.path=' + file('../../veil-port/port-26.1.2/.local/native').absolutePath)
+                if (providers.gradleProperty('portPerformanceCheck').isPresent()) jvmArguments.add('-Dsable.port.performanceCheck=true')
+                if (portPackagedCheck) jvmArguments.add('-Dsable.port.packagedCheck=true')
+                if (providers.gradleProperty('portReloadCheck').isPresent()) jvmArguments.add('-Dsable.port.reloadCheck=true')
+                if (providers.gradleProperty('portStructureCheck').isPresent()) jvmArguments.add('-Dsable.port.structureCheck=true')
+                jvmArguments.addAll(['-Xms256M', '-Xmx1536M'])
+            }
+        }
+    }
+    tasks.named('runPortClient') {
+        doFirst { delete layout.projectDirectory.file('.local/full-runtime/full-checks.passed') }
+        doLast {
+            if (!layout.projectDirectory.file('.local/full-runtime/full-checks.passed').asFile.exists())
+                throw new GradleException('Sable full runtime stopped without passing its checks.')
+        }
+    }
+}
+
+if (providers.gradleProperty('portFullCheck').isPresent()) {
+    tasks.named('runPortServer') {
+        doFirst {
+            def root = layout.projectDirectory.dir('.local/full-server').asFile
+            root.mkdirs()
+            new File(root, 'eula.txt').text = 'eula=true\n'
+            new File(root, 'server.properties').text = 'server-ip=127.0.0.1\nserver-port=0\nlevel-name=isolated-validation\nlevel-type=minecraft:flat\ngenerator-settings={"layers":[{"height":1,"block":"minecraft:bedrock"},{"height":2,"block":"minecraft:dirt"},{"height":1,"block":"minecraft:grass_block"}],"biome":"minecraft:plains"}\ngenerate-structures=false\nview-distance=2\nsimulation-distance=5\nonline-mode=false\nenable-rcon=false\nenable-query=false\nmax-players=1\n'
+            new File(root, 'full-server-checks.passed').delete()
+        }
+        doLast {
+            if (!layout.projectDirectory.file('.local/full-server/full-server-checks.passed').asFile.exists())
+                throw new GradleException('Full dedicated-server verification did not pass.')
+        }
+    }
+}

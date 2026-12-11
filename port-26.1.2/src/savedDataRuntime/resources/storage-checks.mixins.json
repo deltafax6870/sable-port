@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.ryanhcode.sable.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "plot.serialization.LevelChunkTicksMixin",
+    "block_properties.BlockStateMixin",
+    "entity.entities_stick_sublevels.packet_mixin.ClientboundMoveEntityPacketPosMixin",
+    "entity.entities_stick_sublevels.packet_mixin.ClientboundMoveEntityPacketPosRotMixin",
+    "entity.entities_stick_sublevels.packet_mixin.ClientboundTeleportEntityPacketMixin",
+    "entity.entities_stick_sublevels.packet_mixin.ClientboundEntityPositionSyncPacketMixin",
+    "entity.entities_stick_sublevels.InterpolationHandlerAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

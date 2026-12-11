@@ -1,0 +1,52 @@
+package dev.ryanhcode.sable.mixin.plot.serialization;
+
+import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.sublevel.storage.holding.SubLevelHoldingChunkMap;
+import net.minecraft.server.level.ChunkMap;
+import net.minecraft.server.level.FullChunkStatus;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.entity.Visibility;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Mutable;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedDeque;
+
+@Mixin(ChunkMap.class)
+public class ChunkMapMixin {
+
+    @Mutable
+    @Shadow
+    @Final
+    private Queue<Runnable> unloadQueue;
+
+    @Shadow
+    @Final
+    private ServerLevel level;
+
+    @Inject(method = "<init>", at = @At("TAIL"))
+    private void sable$init(final CallbackInfo ci) {
+        this.unloadQueue = new ConcurrentLinkedDeque<>();
+    }
+
+    @Inject(method = "onFullChunkStatusChange", at = @At("TAIL"))
+    private void sable$onStatusChange(final ChunkPos chunkPos, final FullChunkStatus fullChunkStatus, final CallbackInfo ci) {
+        final ServerSubLevelContainer container = SubLevelContainer.getContainer(this.level);
+        assert container != null : "Sub-level container is null";
+
+        if (container.inBounds(chunkPos)) {
+            return;
+        }
+
+        final SubLevelHoldingChunkMap holdingChunkMap = container.getHoldingChunkMap();
+        holdingChunkMap.updateChunkStatus(chunkPos, Visibility.fromFullChunkStatus(fullChunkStatus) != Visibility.HIDDEN);
+
+    }
+}

@@ -1,0 +1,7 @@
+modLoader="javafml"
+loaderVersion="[11,12)"
+license="Unpublished verification fixture"
+[[mods]]
+modId="sable_port_checks"
+version="1"
+displayName="Isolated binary Sable checks"

@@ -1,0 +1,10 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+[[mods]]
+modId="sable"
+version="0.0.0-test"
+displayName="Disposable Sable saved-data checks"
+
+[[mixins]]
+config="storage-checks.mixins.json"

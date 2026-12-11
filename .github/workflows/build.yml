@@ -91,6 +91,9 @@ jobs:
           echo "7442f22b81a8b5234babeaee8c9f235406e4e709e5e301fa9622b2e6288c9248cd25fb8fc8ecba94697393aee78b1ea504d5ae7b07d8543b262735b69ed96a93  port-26.1.2/.local-deps/bootstrap/backpacks-0.3.3-6dBgyYdr.jar" | sha512sum --check
           curl --fail --location --retry 3 'https://cdn.modrinth.com/data/vqqx0QiE/versions/hzq22PNu/sodium_extras-2.0.0%2B26.1.2-neoforge.jar' --output 'port-26.1.2/.local-deps/sodium_extras-2.0.0+26.1.2-neoforge.jar'
           echo "ceb546a1c440dbaf84b7e15ebdf0a22abc40c1d8c3040d82601f104cca14c26e92e1d2f08da4244540e57ee887f7a0777d61bde22417cf314a3ae4db4f5983d4  port-26.1.2/.local-deps/sodium_extras-2.0.0+26.1.2-neoforge.jar" | sha512sum --check
+          curl --fail --location --retry 3 'https://cdn.modrinth.com/data/gu7yAYhd/versions/AX1iOJxi/cc-tweaked-26.1.2-forge-1.120.0.jar' --output port-26.1.2/.local-deps/cc-tweaked-26.1.2-forge-1.120.0.jar
+          echo "5d18014f54c969377a1b6fb8612df0a0d36f03f36cd971ff5c85bfc9086bb7131bcc61ffd33f2356cc868345254523ff0edc1f3d1ebf265c97277e42f75858ae  port-26.1.2/.local-deps/cc-tweaked-26.1.2-forge-1.120.0.jar" | sha512sum --check
+          unzip -t port-26.1.2/.local-deps/cc-tweaked-26.1.2-forge-1.120.0.jar
       - name: Fetch pinned public Sodium, Iris, GLSL, and Molang APIs
         run: |
           curl --fail --location --retry 3 https://maven.blamejared.com/io/github/ocelot/glsl-processor/0.2.3/glsl-processor-0.2.3.jar --output port-26.1.2/.local-deps/glsl-processor-0.2.3.jar

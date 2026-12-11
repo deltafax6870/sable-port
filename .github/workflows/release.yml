@@ -106,6 +106,7 @@ jobs:
           cp port-26.1.2/.local-deps/glsl-processor-0.2.3.jar .local-deps/VeilSource/port-26.1.2/.local-deps/
           cp port-26.1.2/.local-deps/molang-compiler-3.1.1.19.jar .local-deps/VeilSource/port-26.1.2/.local-deps/
           cp 'port-26.1.2/.local-deps/sodium-neoforge-0.9.2+mc26.1.2.jar' .local-deps/VeilSource/port-26.1.2/.local-deps/
+          cp port-26.1.2/.local-deps/nested/net.caffeinemc.sodium-neoforge-0.9.2+mc26.1.2-mod.jar .local-deps/VeilSource/port-26.1.2/.local-deps/
           cp 'port-26.1.2/.local-deps/iris-neoforge-1.11.4+mc26.1.2.jar' .local-deps/VeilSource/port-26.1.2/.local-deps/
       - name: Build native Veil dependency from its source
         working-directory: .local-deps/VeilSource/port-26.1.2

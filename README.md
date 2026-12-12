@@ -1,4 +1,6 @@
 <p align="center"><img src="./.idea/icon.png" alt="Logo" width="200"></p>
+
+[**Optimization report, benchmark data, and plots**](optimization.md) · [Reproduction and contribution guide](CONTRIBUTING.md)
 <h1 align="center">Sable<br>
 <div align="center">
    <a href="https://discord.gg/createaeronautics">

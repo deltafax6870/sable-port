@@ -1,0 +1,5 @@
+metric,variant,sample,value,unit
+Entity extraction allocation,original_port,0,5913.4944,bytes / extraction
+GPU arena reservation,original_port,0,416.0,MiB reserved
+Entity extraction allocation,optimized,0,5024.88,bytes / extraction
+GPU arena reservation,optimized,0,98.0,MiB reserved

@@ -1,0 +1,37 @@
+{
+  "title": "Sable",
+  "comparison": "Pre-optimization compatible native operation versus optimized operation; not old Minecraft versus new Minecraft",
+  "platform": "Linux",
+  "java": 25,
+  "minecraft": "26.1.2",
+  "neoforge": "See original fixture source and retained records; no cross-version timing comparison claimed",
+  "data_file": "matched-comparison.csv",
+  "raw_data_sha256": "4875970eb86f7cb6bf82b4646de5ec5b70dc59d4d3423de73194b4de8be6025d",
+  "metrics": [
+    {
+      "metric": "Entity extraction allocation",
+      "unit": "bytes / extraction",
+      "original_port": {
+        "median": 5913.4944,
+        "samples": 1
+      },
+      "optimized": {
+        "median": 5024.88,
+        "samples": 1
+      }
+    },
+    {
+      "metric": "GPU arena reservation",
+      "unit": "MiB reserved",
+      "original_port": {
+        "median": 416.0,
+        "samples": 1
+      },
+      "optimized": {
+        "median": 98.0,
+        "samples": 1
+      }
+    }
+  ],
+  "privacy": "Only measurement values, units, sample counts, source revisions and checksums retained; no identities, paths, addresses, credentials or raw game logs."
+}
